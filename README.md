@@ -30,18 +30,6 @@ Aplicativo desktop universal para Windows, focado na operação e impressão de 
 - **.NET Framework 4.8** (Geralmente já incluso no Windows 10/11. No Windows 7, pode ser necessário instalar o runtime).
 - **Visual Studio 2022** (para compilar o código-fonte).
 
-## 🚀 Como Compilar
-
-1. Clone o repositório:
-   ```bash
-   git clone https://github.com/seu-usuario/zpl-label-printer.git
-   ```
-2. Abra o arquivo `ZplLabelPrinter.sln` no Visual Studio.
-3. Certifique-se de que a referência `System.Web.Extensions` está adicionada ao projeto (para leitura de JSON).
-4. Altere a configuração de compilação no topo da tela de `Debug` para `Release`.
-5. Vá em **Compilar (Build)** -> **Compilar Solução (Build Solution)**.
-6. O executável final estará na pasta `bin\Release\ZplLabelPrinter.exe`.
-
 ## 💻 Como Usar
 
 ### 1. Configurando a Impressora
