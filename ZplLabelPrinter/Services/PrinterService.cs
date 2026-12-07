@@ -18,7 +18,8 @@ namespace ZplLabelPrinter.Services
             }
             else
             {
-                await Task.Run(() => RawPrinterHelper.EnviarString(cfg.NomeSpooler, zpl), ct).ConfigureAwait(false);
+                // Agora passa o timeout e checa o status antes
+                await Task.Run(() => RawPrinterHelper.EnviarString(cfg.NomeSpooler, zpl, cfg.TimeoutMs), ct).ConfigureAwait(false);
                 LogService.Info($"Enviado via Spooler → '{cfg.NomeSpooler}'");
             }
         }
