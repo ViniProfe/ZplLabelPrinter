@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO; // Necessário para ler a imagem
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -13,8 +14,10 @@ namespace ZplLabelPrinter.Forms
     public class MainForm : Form
     {
         private ComboBox _cbTemplates;
+        private SplitContainer _splitCentral;
         private Panel _pnlCampos;
-        private Button _btnImprimir, _btnConfig, _btnEditor;
+        private PictureBox _picTemplate;
+        private Button _btnImprimir, _btnConfig, _btnEditor, _btnAmpliar;
         private Label _lblStatus;
         private readonly Dictionary<string, TextBox> _txtCampos = new Dictionary<string, TextBox>();
         private List<CampoPlaceholder> _camposAtuais = new List<CampoPlaceholder>();
@@ -33,30 +36,62 @@ namespace ZplLabelPrinter.Forms
         {
             Text = "Impressora de Etiquetas ZPL";
             StartPosition = FormStartPosition.CenterScreen;
-            Width = 700; Height = 620;
-            MinimumSize = new Size(560, 480);
+            Width = 950; Height = 650; // Mais largo para caber a imagem
+            MinimumSize = new Size(700, 500);
             KeyPreview = true;
 
-            var pnlTop = new Panel { Dock = DockStyle.Top, Height = 60, Padding = new Padding(10) };
-            var lblTemplate = new Label { Text = "Template:", Left = 10, Top = 20, Width = 70 };
+            var pnlTop = new TableLayoutPanel { Dock = DockStyle.Top, Height = 60, ColumnCount = 4, RowCount = 1, Padding = new Padding(10, 12, 10, 0) };
+            pnlTop.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            pnlTop.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            pnlTop.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            pnlTop.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+            var lblTemplate = new Label { Text = "Template:", AutoSize = true, Anchor = AnchorStyles.Left };
             _cbTemplates = new ComboBox
             {
-                Left = 85,
-                Top = 16,
-                Width = 380,
+                Anchor = AnchorStyles.Left | AnchorStyles.Right,
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 Font = new Font("Segoe UI", 10F)
             };
             _cbTemplates.SelectedIndexChanged += (s, e) => CarregarTemplateSelecionado();
 
-            _btnConfig = new Button { Text = "⚙ Config.", Left = 480, Top = 14, Width = 90, Height = 30 };
-            _btnEditor = new Button { Text = "🔒 Editor", Left = 575, Top = 14, Width = 90, Height = 30 };
+            _btnConfig = new Button { Text = "⚙ Config.", Width = 90, Height = 30 };
+            _btnEditor = new Button { Text = "🔒 Editor", Width = 90, Height = 30 };
+
             _btnConfig.Click += (s, e) => AbrirConfig();
             _btnEditor.Click += (s, e) => AbrirEditor();
 
-            pnlTop.Controls.AddRange(new Control[] { lblTemplate, _cbTemplates, _btnConfig, _btnEditor });
+            pnlTop.Controls.Add(lblTemplate, 0, 0);
+            pnlTop.Controls.Add(_cbTemplates, 1, 0);
+            pnlTop.Controls.Add(_btnConfig, 2, 0);
+            pnlTop.Controls.Add(_btnEditor, 3, 0);
 
-            _pnlCampos = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(15) };
+            // Área Central Dividida (Campos vs Imagem)
+            // Os dois lados crescem na proporção da janela
+            _splitCentral = new SplitContainer
+            {
+                Dock = DockStyle.Fill,
+                SplitterWidth = 6
+            };
+
+            _pnlCampos = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(15), BackColor = Color.FromArgb(250, 250, 250) };
+
+            _picTemplate = new PictureBox
+            {
+                Dock = DockStyle.Fill,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                Cursor = Cursors.Hand
+            };
+            _picTemplate.Click += (s, e) => AmpliarImagem();
+            // Adiciona um padding na imagem para não colar na borda
+            var pnlImgContainer = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10) };
+            _btnAmpliar = new Button { Text = "🔍 Ampliar imagem", Dock = DockStyle.Bottom, Height = 35, Enabled = false };
+            _btnAmpliar.Click += (s, e) => AmpliarImagem();
+            pnlImgContainer.Controls.Add(_picTemplate);
+            pnlImgContainer.Controls.Add(_btnAmpliar);
+
+            _splitCentral.Panel1.Controls.Add(_pnlCampos);
+            _splitCentral.Panel2.Controls.Add(pnlImgContainer);
 
             var pnlBottom = new Panel { Dock = DockStyle.Bottom, Height = 100, Padding = new Padding(10) };
             _btnImprimir = new Button
@@ -79,12 +114,17 @@ namespace ZplLabelPrinter.Forms
                 ForeColor = Color.DarkGreen
             };
             pnlBottom.Controls.AddRange(new Control[] { _btnImprimir, _lblStatus });
+            _lblStatus.AutoEllipsis = true;
+            pnlBottom.Layout += (s, e) => _lblStatus.Width = Math.Max(0, pnlBottom.ClientSize.Width - _lblStatus.Left - 10);
 
-            Controls.Add(_pnlCampos);
+            Controls.Add(_splitCentral);
             Controls.Add(pnlBottom);
             Controls.Add(pnlTop);
 
             KeyDown += MainForm_KeyDown;
+
+            // 60% para os campos, 40% para a imagem (a divisória pode ser arrastada)
+            Load += (s, e) => _splitCentral.SplitterDistance = (int)(_splitCentral.Width * 0.6);
         }
 
         private void MainForm_KeyDown(object sender, KeyEventArgs e)
@@ -129,34 +169,34 @@ namespace ZplLabelPrinter.Forms
             _txtCampos.Clear();
             _camposAtuais = ZplParserService.ExtrairCampos(t.CodigoZpl);
 
-            int y = 10;
-            const int labelW = 140, fieldW = 380;
+            CarregarImagem(t.ImagemPreview);
+
+            var tabela = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2 };
+            tabela.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            tabela.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
 
             foreach (var campo in _camposAtuais.OrderBy(c => c.Ordem))
             {
                 var lbl = new Label
                 {
                     Text = campo.Nome + ":",
-                    Left = 15,
-                    Top = y + 4,
-                    Width = labelW,
+                    AutoSize = true,
+                    Anchor = AnchorStyles.Left,
                     Font = new Font("Segoe UI", 11F, FontStyle.Bold)
                 };
                 var txt = new TextBox
                 {
-                    Left = 15 + labelW,
-                    Top = y,
-                    Width = fieldW,
-                    Height = 30,
+                    Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                    Margin = new Padding(8, 6, 3, 6),
                     Font = new Font("Consolas", 12F),
                     Tag = campo.Nome
                 };
                 txt.KeyDown += Txt_KeyDown;
-                _pnlCampos.Controls.Add(lbl);
-                _pnlCampos.Controls.Add(txt);
+                tabela.Controls.Add(lbl);
+                tabela.Controls.Add(txt);
                 _txtCampos[campo.Nome] = txt;
-                y += 42;
             }
+            _pnlCampos.Controls.Add(tabela);
 
             if (_txtCampos.Count > 0)
                 _txtCampos[_camposAtuais.OrderBy(c => c.Ordem).First().Nome].Focus();
@@ -165,11 +205,61 @@ namespace ZplLabelPrinter.Forms
             AtualizarStatus("Pronto. Escaneie ou digite os campos.");
         }
 
-        /// <summary>Trata Enter para avançar/imprimir. Tab continua funcionando naturalmente.</summary>
+        private void CarregarImagem(string base64)
+        {
+            var anterior = _picTemplate.Image;
+            _picTemplate.Image = null;
+            anterior?.Dispose();
+            _btnAmpliar.Enabled = false;
+
+            if (string.IsNullOrEmpty(base64)) return;
+
+            try
+            {
+                byte[] imgBytes = Convert.FromBase64String(base64);
+                using (var ms = new MemoryStream(imgBytes))
+                using (var original = Image.FromStream(ms))
+                {
+                    _picTemplate.Image = new Bitmap(original); // cópia que não depende do stream
+                    _btnAmpliar.Enabled = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogService.Erro("Erro carregando imagem do template", ex);
+            }
+        }
+
+        private void AmpliarImagem()
+        {
+            var imagem = _picTemplate.Image;
+            if (imagem == null) return;
+
+            using (var janela = new Form
+            {
+                Text = "Visualização da etiqueta",
+                StartPosition = FormStartPosition.CenterParent,
+                WindowState = FormWindowState.Maximized,
+                ShowInTaskbar = false
+            })
+            {
+                // Ocupa a janela toda e ajusta a imagem sozinho
+                var pic = new PictureBox { Image = imagem, Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom };
+                var btnFechar = new Button { Text = "Fechar", Dock = DockStyle.Bottom, Height = 40 };
+                btnFechar.Click += (s, e) => janela.Close();
+
+                janela.Controls.Add(pic);
+                janela.Controls.Add(btnFechar);
+                janela.CancelButton = btnFechar; // Esc também fecha
+
+                janela.ShowDialog(this);
+            }
+        }
+
         private void Txt_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.KeyCode != Keys.Enter) return;
-            e.Handled = e.SuppressKeyPress = true; // evita "ding"
+            e.Handled = e.SuppressKeyPress = true;
 
             var txt = (TextBox)sender;
             string nomeCampo = txt.Tag as string;
@@ -184,7 +274,7 @@ namespace ZplLabelPrinter.Forms
             }
             else
             {
-                _ = ImprimirAsync(); // último campo: dispara
+                _ = ImprimirAsync();
             }
         }
 

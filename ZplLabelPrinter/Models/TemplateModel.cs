@@ -8,6 +8,10 @@ namespace ZplLabelPrinter.Models
         public string Id { get; set; } = Guid.NewGuid().ToString("N").Substring(0, 8);
         public string Nome { get; set; }
         public string CodigoZpl { get; set; }
+
+        // NOVO: Armazena a imagem em Base64 para ficar tudo dentro do JSON
+        public string ImagemPreview { get; set; }
+
         public List<CampoPlaceholder> Campos { get; set; } = new List<CampoPlaceholder>();
         public DateTime DataCriacao { get; set; } = DateTime.Now;
     }
