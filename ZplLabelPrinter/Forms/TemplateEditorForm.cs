@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ZplLabelPrinter.Helpers;
+using System;
 using System.Drawing;
 using System.IO; // Necessário para ler arquivos de imagem
 using System.Linq;
@@ -76,7 +77,7 @@ namespace ZplLabelPrinter.Forms
             _lblCampos = new Label { Dock = DockStyle.Bottom, Height = 40, Padding = new Padding(0, 6, 0, 0), ForeColor = Color.DarkBlue };
 
             var flowDir = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 42, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(0, 6, 0, 0) };
-            var btnSalvar = new Button { Text = "💾 Salvar", Width = 110, Height = 32 };
+            var btnSalvar = new Button { Text = "Salvar", Width = 110, Height = 32 };
             var btnFechar = new Button { Text = "Fechar", Width = 90, Height = 32 };
             btnSalvar.Click += (s, e) => Salvar();
             btnFechar.Click += (s, e) => Close();
@@ -91,7 +92,7 @@ namespace ZplLabelPrinter.Forms
                 BorderStyle = BorderStyle.FixedSingle,
                 BackColor = Color.WhiteSmoke
             };
-            _btnAnexarImg = new Button { Text = "📷 Anexar Imagem da Etiqueta", Dock = DockStyle.Bottom, Height = 35, BackColor = Color.LightGray };
+            _btnAnexarImg = new Button { Text = "Anexar imagem da etiqueta", Dock = DockStyle.Bottom, Height = 35 };
             _btnAnexarImg.Click += (s, e) => AnexarImagem();
             pnlImagem.Controls.Add(_picPreview);
             pnlImagem.Controls.Add(_btnAnexarImg);
@@ -109,6 +110,10 @@ namespace ZplLabelPrinter.Forms
             split.Panel1.Controls.Add(pnlEsq);
             split.Panel2.Controls.Add(pnlDir);
             Controls.Add(split);
+            Load += (s, e) => split.SplitterDistance = 240; // largura real da lista
+            Theme.Aplicar(this);
+            Theme.Primario(btnSalvar);
+            _lblCampos.ForeColor = Theme.TextoSuave;
         }
 
         private void RecarregarLista()

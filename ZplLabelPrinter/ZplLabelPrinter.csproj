@@ -78,6 +78,7 @@
     <Compile Include="Helpers\EncodingHelper.cs" />
     <Compile Include="Helpers\InputSanitizer.cs" />
     <Compile Include="Helpers\JsonHelper.cs" />
+    <Compile Include="Helpers\Theme.cs" />
     <Compile Include="Models\AppState.cs" />
     <Compile Include="Models\CampoPlaceholder.cs" />
     <Compile Include="Models\PrinterSettings.cs" />

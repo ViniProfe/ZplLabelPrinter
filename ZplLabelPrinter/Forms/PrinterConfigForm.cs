@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ZplLabelPrinter.Helpers;
+using System;
 using System.Drawing;
 using System.Drawing.Printing;
 using PrinterSettings = ZplLabelPrinter.Models.PrinterSettings;
@@ -13,12 +14,15 @@ namespace ZplLabelPrinter.Forms
         private RadioButton _rbTcp, _rbSpooler;
         private TextBox _txtIp;
         private NumericUpDown _numPorta, _numTimeout;
-        private ComboBox _cbImpressoras;
+        private ComboBox _cbImpressoras, _cbTema;
+
+        public bool TemaClaro { get; private set; }
 
         public PrinterSettings Settings { get; private set; }
 
-        public PrinterConfigForm(PrinterSettings atuais)
+        public PrinterConfigForm(PrinterSettings atuais, bool temaClaro)
         {
+            TemaClaro = temaClaro;
             Settings = atuais ?? new PrinterSettings();
             MontarUi();
             CarregarValores();
@@ -26,7 +30,7 @@ namespace ZplLabelPrinter.Forms
 
         private void MontarUi()
         {
-            Text = "Configurar Impressora";
+            Text = "Configurações";
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false; MinimizeBox = false;
@@ -48,6 +52,10 @@ namespace ZplLabelPrinter.Forms
             var lblTimeout = new Label { Text = "Timeout (ms):", Left = 10, Top = 215, Width = 100 };
             _numTimeout = new NumericUpDown { Left = 110, Top = 212, Width = 100, Minimum = 500, Maximum = 60000, Increment = 500, Value = 5000 };
 
+            var lblTema = new Label { Text = "Tema:", Left = 245, Top = 215, Width = 50 };
+            _cbTema = new ComboBox { Left = 295, Top = 212, Width = 160, DropDownStyle = ComboBoxStyle.DropDownList };
+            _cbTema.Items.AddRange(new object[] { "Escuro", "Claro" });
+
             var btnSalvar = new Button { Text = "Salvar", Left = 245, Top = 245, Width = 100, DialogResult = DialogResult.OK };
             var btnCancelar = new Button { Text = "Cancelar", Left = 355, Top = 245, Width = 100, DialogResult = DialogResult.Cancel };
             btnSalvar.Click += (s, e) => Salvar();
@@ -66,7 +74,9 @@ namespace ZplLabelPrinter.Forms
                 AtualizarHabilitacao();
             };
 
-            Controls.AddRange(new Control[] { grpTcp, grpSpooler, lblTimeout, _numTimeout, btnSalvar, btnCancelar });
+            Controls.AddRange(new Control[] { grpTcp, grpSpooler, lblTimeout, _numTimeout, lblTema, _cbTema, btnSalvar, btnCancelar });
+            Theme.Aplicar(this);
+            Theme.Primario(btnSalvar);
 
             try
             {
@@ -87,6 +97,7 @@ namespace ZplLabelPrinter.Forms
                 var idx = _cbImpressoras.Items.IndexOf(Settings.NomeSpooler);
                 if (idx >= 0) _cbImpressoras.SelectedIndex = idx;
             }
+            _cbTema.SelectedIndex = TemaClaro ? 1 : 0;
             AtualizarHabilitacao();
         }
 
@@ -109,6 +120,7 @@ namespace ZplLabelPrinter.Forms
                 DialogResult = DialogResult.None; return;
             }
 
+            TemaClaro = _cbTema.SelectedIndex == 1;
             Settings = new PrinterSettings
             {
                 Modo = _rbTcp.Checked ? ModoEnvio.Tcp : ModoEnvio.Spooler,

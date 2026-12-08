@@ -15,7 +15,7 @@ namespace ZplLabelPrinter.Forms
     {
         private ComboBox _cbTemplates;
         private SplitContainer _splitCentral;
-        private Panel _pnlCampos;
+        private Panel _pnlCampos, _pnlTopo, _pnlRodape;
         private PictureBox _picTemplate;
         private Button _btnImprimir, _btnConfig, _btnEditor, _btnAmpliar;
         private Label _lblStatus;
@@ -28,8 +28,18 @@ namespace ZplLabelPrinter.Forms
         public MainForm()
         {
             _state = SettingsRepository.Carregar();
+            Theme.Claro = _state.TemaClaro; // antes de montar a tela
             MontarUi();
+            AplicarTema();
             CarregarTemplates();
+        }
+
+        private void AplicarTema()
+        {
+            Theme.Aplicar(this);
+            Theme.Primario(_btnImprimir);
+            _pnlTopo.BackColor = _pnlRodape.BackColor = Theme.Barra;
+            _lblStatus.ForeColor = Theme.Sucesso;
         }
 
         private void MontarUi()
@@ -55,12 +65,13 @@ namespace ZplLabelPrinter.Forms
             };
             _cbTemplates.SelectedIndexChanged += (s, e) => CarregarTemplateSelecionado();
 
-            _btnConfig = new Button { Text = "⚙ Config.", Width = 90, Height = 30 };
-            _btnEditor = new Button { Text = "🔒 Editor", Width = 90, Height = 30 };
+            _btnConfig = new Button { Text = "Configurar", Width = 90, Height = 30 };
+            _btnEditor = new Button { Text = "Editor", Width = 90, Height = 30 };
 
             _btnConfig.Click += (s, e) => AbrirConfig();
             _btnEditor.Click += (s, e) => AbrirEditor();
 
+            _pnlTopo = pnlTop;
             pnlTop.Controls.Add(lblTemplate, 0, 0);
             pnlTop.Controls.Add(_cbTemplates, 1, 0);
             pnlTop.Controls.Add(_btnConfig, 2, 0);
@@ -85,24 +96,28 @@ namespace ZplLabelPrinter.Forms
             _picTemplate.Click += (s, e) => AmpliarImagem();
             // Adiciona um padding na imagem para não colar na borda
             var pnlImgContainer = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10) };
-            _btnAmpliar = new Button { Text = "🔍 Ampliar imagem", Dock = DockStyle.Bottom, Height = 35, Enabled = false };
+            _btnAmpliar = new Button { Text = "Ampliar imagem", Dock = DockStyle.Bottom, Height = 35, Enabled = false };
             _btnAmpliar.Click += (s, e) => AmpliarImagem();
             pnlImgContainer.Controls.Add(_picTemplate);
             pnlImgContainer.Controls.Add(_btnAmpliar);
 
             _splitCentral.Panel1.Controls.Add(_pnlCampos);
             _splitCentral.Panel2.Controls.Add(pnlImgContainer);
+            // Títulos dos painéis (adicionados depois para ficarem no topo)
+            _splitCentral.Panel1.Controls.Add(Theme.Titulo("Dados da etiqueta"));
+            _splitCentral.Panel2.Controls.Add(Theme.Titulo("Pré-visualização"));
 
             var pnlBottom = new Panel { Dock = DockStyle.Bottom, Height = 100, Padding = new Padding(10) };
             _btnImprimir = new Button
             {
-                Text = "🖨 Imprimir (F5)",
+                Text = "Imprimir  (F5)",
                 Left = 10,
                 Top = 20,
                 Width = 200,
                 Height = 45,
                 Font = new Font("Segoe UI", 12F, FontStyle.Bold)
             };
+            _pnlRodape = pnlBottom;
             _btnImprimir.Click += async (s, e) => await ImprimirAsync();
             _lblStatus = new Label
             {
@@ -145,8 +160,8 @@ namespace ZplLabelPrinter.Forms
 
             if (_cbTemplates.Items.Count == 0)
             {
-                _lblStatus.Text = "⚠ Nenhum template cadastrado. Abra o Editor (🔒).";
-                _lblStatus.ForeColor = Color.OrangeRed;
+                _lblStatus.Text = "⚠ Nenhum template cadastrado. Abra o Editor.";
+                _lblStatus.ForeColor = Theme.Alerta;
                 _btnImprimir.Enabled = false;
                 return;
             }
@@ -196,6 +211,7 @@ namespace ZplLabelPrinter.Forms
                 tabela.Controls.Add(txt);
                 _txtCampos[campo.Nome] = txt;
             }
+            Theme.AplicarControles(tabela);
             _pnlCampos.Controls.Add(tabela);
 
             if (_txtCampos.Count > 0)
@@ -243,7 +259,6 @@ namespace ZplLabelPrinter.Forms
                 ShowInTaskbar = false
             })
             {
-                // Ocupa a janela toda e ajusta a imagem sozinho
                 var pic = new PictureBox { Image = imagem, Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom };
                 var btnFechar = new Button { Text = "Fechar", Dock = DockStyle.Bottom, Height = 40 };
                 btnFechar.Click += (s, e) => janela.Close();
@@ -251,6 +266,7 @@ namespace ZplLabelPrinter.Forms
                 janela.Controls.Add(pic);
                 janela.Controls.Add(btnFechar);
                 janela.CancelButton = btnFechar; // Esc também fecha
+                Theme.Aplicar(janela);
 
                 janela.ShowDialog(this);
             }
@@ -307,12 +323,12 @@ namespace ZplLabelPrinter.Forms
 
             _imprimindo = true;
             _btnImprimir.Enabled = false;
-            AtualizarStatus("Enviando etiqueta...", Color.DarkOrange);
+            AtualizarStatus("Enviando etiqueta...", Theme.Alerta);
 
             try
             {
                 await PrinterService.EnviarAsync(_state.Impressora, zplFinal);
-                AtualizarStatus($"✅ Impresso {DateTime.Now:HH:mm:ss}", Color.DarkGreen);
+                AtualizarStatus($"✅ Impresso {DateTime.Now:HH:mm:ss}", Theme.Sucesso);
                 foreach (var t in _txtCampos.Values) t.Clear();
                 if (_txtCampos.Count > 0)
                     _txtCampos[_camposAtuais.OrderBy(c => c.Ordem).First().Nome].Focus();
@@ -320,7 +336,7 @@ namespace ZplLabelPrinter.Forms
             catch (Exception ex)
             {
                 LogService.Erro("Falha na impressão", ex);
-                AtualizarStatus("❌ " + ex.Message, Color.DarkRed);
+                AtualizarStatus("❌ " + ex.Message, Theme.Erro);
                 MessageBox.Show(this, "Falha ao imprimir:\n\n" + ex.Message, "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
@@ -333,17 +349,20 @@ namespace ZplLabelPrinter.Forms
         private void AtualizarStatus(string txt, Color? cor = null)
         {
             _lblStatus.Text = txt;
-            _lblStatus.ForeColor = cor ?? Color.DarkGreen;
+            _lblStatus.ForeColor = cor ?? Theme.Sucesso;
         }
 
         private void AbrirConfig()
         {
-            using (var f = new PrinterConfigForm(_state.Impressora))
+            using (var f = new PrinterConfigForm(_state.Impressora, _state.TemaClaro))
             {
                 if (f.ShowDialog(this) == DialogResult.OK)
                 {
                     _state.Impressora = f.Settings;
+                    _state.TemaClaro = f.TemaClaro;
                     SettingsRepository.Salvar(_state);
+                    Theme.Claro = f.TemaClaro;
+                    AplicarTema(); // troca na hora, sem reiniciar
                     AtualizarStatus("Configuração salva.");
                 }
             }

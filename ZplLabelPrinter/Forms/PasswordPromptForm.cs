@@ -1,4 +1,5 @@
-﻿using System.Drawing;
+﻿using ZplLabelPrinter.Helpers;
+using System.Drawing;
 using System.Windows.Forms;
 
 namespace ZplLabelPrinter.Forms
@@ -31,6 +32,8 @@ namespace ZplLabelPrinter.Forms
             AcceptButton = btnOk;
             CancelButton = btnCancelar;
             Controls.AddRange(new Control[] { lbl, _txtSenha, btnOk, btnCancelar });
+            Theme.Aplicar(this);
+            Theme.Primario(btnOk);
 
             // A MÁGICA ACONTECE AQUI:
             // Quando a janela terminar de aparecer na tela, força o cursor para o campo de senha
