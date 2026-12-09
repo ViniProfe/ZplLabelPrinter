@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO; // Necessário para ler a imagem
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using ZplLabelPrinter.Helpers;
@@ -228,6 +229,18 @@ namespace ZplLabelPrinter.Forms
                 if (valores != null && valores.TryGetValue(nome, out string antigo)) txt.Text = antigo;
                 txt.KeyDown += Txt_KeyDown;
 
+                // Campo MAC: letras sempre maiúsculas e só aceita 0-9, A-F e ":"
+                if (nome == "MAC")
+                {
+                    txt.CharacterCasing = CharacterCasing.Upper; // minúsculas viram maiúsculas na hora
+                    txt.MaxLength = 17;                          // 12 caracteres + até 5 ":"
+                    txt.KeyPress += (s, e) =>
+                    {
+                        if (!char.IsControl(e.KeyChar) && !Uri.IsHexDigit(e.KeyChar) && e.KeyChar != ':')
+                            e.Handled = true;
+                    };
+                }
+
                 // TabStop = false: os botões não atrapalham o Tab/Enter do leitor de código de barras
                 var btnCima = new Button { Text = "▲", Width = 30, Height = 28, Margin = new Padding(2, 4, 2, 4), TabStop = false, Enabled = i > 0 };
                 var btnBaixo = new Button { Text = "▼", Width = 30, Height = 28, Margin = new Padding(2, 4, 3, 4), TabStop = false, Enabled = i < lista.Count - 1 };
@@ -387,6 +400,23 @@ namespace ZplLabelPrinter.Forms
                     MessageBox.Show(this, $"O campo '{campo.Nome}' é obrigatório.", "Atenção", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     _txtCampos[campo.Nome].Focus(); return;
                 }
+
+                // Campo MAC: exatamente 12 caracteres hexadecimais (0-9 e A-F), ignorando os ":"
+                if (campo.Nome == "MAC")
+                {
+                    string semDoisPontos = valor.Replace(":", "");
+                    if (!Regex.IsMatch(semDoisPontos, "^[0-9A-F]{12}$"))
+                    {
+                        MessageBox.Show(this,
+                            "O campo 'MAC' deve ter exatamente 12 caracteres (0-9 e A-F), exceto \":\".\n\n" +
+                            $"Informado: {valor}  ({semDoisPontos.Length} caracteres)",
+                            "Atenção", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        _txtCampos[campo.Nome].Focus();
+                        _txtCampos[campo.Nome].SelectAll();
+                        return;
+                    }
+                }
+
                 valores[campo.Nome] = valor;
             }
 
@@ -400,6 +430,19 @@ namespace ZplLabelPrinter.Forms
             {
                 LogService.Erro("Erro gerando ZPL", ex);
                 MessageBox.Show(this, "Erro ao gerar ZPL: " + ex.Message, "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            // Confirmação final: o operador confere os dados antes de imprimir
+            string resumo = string.Join("\n", _camposAtuais.OrderBy(c => c.Ordem)
+                                                           .Select(c => $"{c.Nome}: {valores[c.Nome]}"));
+            var confirmar = MessageBox.Show(this,
+                "Confira os dados antes da impressão:\n\n" + resumo,
+                "Confirmar impressão",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            if (confirmar != DialogResult.Yes)
+            {
+                AtualizarStatus("Impressão cancelada. Revise os dados.", Theme.Alerta);
                 return;
             }
 
