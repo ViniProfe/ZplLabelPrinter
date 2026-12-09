@@ -41,6 +41,31 @@ namespace ZplLabelPrinter.Services
             });
         }
 
+        private static readonly Regex LtRegex = new Regex(@"\^LT-?\d*", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex LsRegex = new Regex(@"\^LS-?\d*", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex XaRegex = new Regex(@"\^XA", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// Aplica o ajuste de margens da impressora: troca os ^LT e ^LS do template pelos valores configurados.
+        /// Sem o ajuste ligado, o ZPL segue exatamente como está.
+        /// </summary>
+        public static string AplicarAjuste(string zpl, PrinterSettings cfg)
+        {
+            if (cfg == null || !cfg.AjusteMargens || string.IsNullOrEmpty(zpl)) return zpl;
+
+            int lt = Math.Max(-120, Math.Min(120, cfg.AjusteVertical));
+            // No ZPL, ^LS positivo desloca para a esquerda; na tela, positivo = direita.
+            int ls = -Math.Max(-9999, Math.Min(9999, cfg.AjusteHorizontal));
+
+            zpl = LtRegex.Replace(zpl, "");
+            zpl = LsRegex.Replace(zpl, "");
+
+            var xas = XaRegex.Matches(zpl);
+            if (xas.Count == 0) return zpl;
+            var ultimo = xas[xas.Count - 1]; // o último ^XA é a etiqueta em si
+            return zpl.Insert(ultimo.Index + ultimo.Length, "^LT" + lt + "^LS" + ls);
+        }
+
         public static bool ValidarZpl(string zpl, out string erro)
         {
             erro = null;

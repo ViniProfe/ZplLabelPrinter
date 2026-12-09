@@ -12,6 +12,9 @@ namespace ZplLabelPrinter.Models
         // NOVO: Armazena a imagem em Base64 para ficar tudo dentro do JSON
         public string ImagemPreview { get; set; }
 
+        // Ordem de preenchimento dos campos escolhida na tela principal
+        public List<string> OrdemCampos { get; set; } = new List<string>();
+
         public List<CampoPlaceholder> Campos { get; set; } = new List<CampoPlaceholder>();
         public DateTime DataCriacao { get; set; } = DateTime.Now;
     }

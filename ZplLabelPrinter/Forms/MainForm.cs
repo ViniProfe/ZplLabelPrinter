@@ -19,6 +19,7 @@ namespace ZplLabelPrinter.Forms
         private PictureBox _picTemplate;
         private Button _btnImprimir, _btnConfig, _btnEditor, _btnAmpliar;
         private Label _lblStatus;
+        private readonly ToolTip _dica = new ToolTip();
         private readonly Dictionary<string, TextBox> _txtCampos = new Dictionary<string, TextBox>();
         private List<CampoPlaceholder> _camposAtuais = new List<CampoPlaceholder>();
         private TemplateModel _templateAtual;
@@ -105,7 +106,7 @@ namespace ZplLabelPrinter.Forms
             _splitCentral.Panel2.Controls.Add(pnlImgContainer);
             // Títulos dos painéis (adicionados depois para ficarem no topo)
             _splitCentral.Panel1.Controls.Add(Theme.Titulo("Dados da etiqueta"));
-            _splitCentral.Panel2.Controls.Add(Theme.Titulo("Pré-visualização"));
+            _splitCentral.Panel2.Controls.Add(Theme.Titulo("Modelo de exemplo"));
 
             var pnlBottom = new Panel { Dock = DockStyle.Bottom, Height = 100, Padding = new Padding(10) };
             _btnImprimir = new Button
@@ -180,21 +181,39 @@ namespace ZplLabelPrinter.Forms
             _state.UltimoTemplateId = t.Id;
             SettingsRepository.Salvar(_state);
 
-            _pnlCampos.Controls.Clear();
-            _txtCampos.Clear();
             _camposAtuais = ZplParserService.ExtrairCampos(t.CodigoZpl);
+            AplicarOrdemSalva(_camposAtuais, t.OrdemCampos);
 
             CarregarImagem(t.ImagemPreview);
+            MontarCampos(null, null);
 
-            var tabela = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2 };
+            _btnImprimir.Enabled = _txtCampos.Count > 0;
+            AtualizarStatus("Pronto. Escaneie ou digite os campos.");
+        }
+
+        /// <summary>Monta a linha de cada campo: nome, caixa de texto e botões ▲ ▼ para mudar a ordem.</summary>
+        private void MontarCampos(Dictionary<string, string> valores, string focar)
+        {
+            _pnlCampos.SuspendLayout();
+            foreach (Control c in _pnlCampos.Controls.Cast<Control>().ToList()) c.Dispose();
+            _pnlCampos.Controls.Clear();
+            _txtCampos.Clear();
+
+            var lista = _camposAtuais.OrderBy(c => c.Ordem).ToList();
+
+            var tabela = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3 };
             tabela.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             tabela.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tabela.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
-            foreach (var campo in _camposAtuais.OrderBy(c => c.Ordem))
+            for (int i = 0; i < lista.Count; i++)
             {
+                var campo = lista[i];
+                string nome = campo.Nome;
+
                 var lbl = new Label
                 {
-                    Text = campo.Nome + ":",
+                    Text = nome + ":",
                     AutoSize = true,
                     Anchor = AnchorStyles.Left,
                     Font = new Font("Segoe UI", 11F, FontStyle.Bold)
@@ -204,21 +223,78 @@ namespace ZplLabelPrinter.Forms
                     Anchor = AnchorStyles.Left | AnchorStyles.Right,
                     Margin = new Padding(8, 6, 3, 6),
                     Font = new Font("Consolas", 12F),
-                    Tag = campo.Nome
+                    Tag = nome
                 };
+                if (valores != null && valores.TryGetValue(nome, out string antigo)) txt.Text = antigo;
                 txt.KeyDown += Txt_KeyDown;
+
+                // TabStop = false: os botões não atrapalham o Tab/Enter do leitor de código de barras
+                var btnCima = new Button { Text = "▲", Width = 30, Height = 28, Margin = new Padding(2, 4, 2, 4), TabStop = false, Enabled = i > 0 };
+                var btnBaixo = new Button { Text = "▼", Width = 30, Height = 28, Margin = new Padding(2, 4, 3, 4), TabStop = false, Enabled = i < lista.Count - 1 };
+                btnCima.Click += (s, e) => MoverCampo(nome, -1);
+                btnBaixo.Click += (s, e) => MoverCampo(nome, +1);
+                _dica.SetToolTip(btnCima, "Mover para cima");
+                _dica.SetToolTip(btnBaixo, "Mover para baixo");
+                var botoes = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Left };
+                botoes.Controls.Add(btnCima);
+                botoes.Controls.Add(btnBaixo);
+
                 tabela.Controls.Add(lbl);
                 tabela.Controls.Add(txt);
-                _txtCampos[campo.Nome] = txt;
+                tabela.Controls.Add(botoes);
+                _txtCampos[nome] = txt;
             }
             Theme.AplicarControles(tabela);
             _pnlCampos.Controls.Add(tabela);
+            _pnlCampos.ResumeLayout(true);
 
             if (_txtCampos.Count > 0)
-                _txtCampos[_camposAtuais.OrderBy(c => c.Ordem).First().Nome].Focus();
+            {
+                string alvo = (focar != null && _txtCampos.ContainsKey(focar)) ? focar : lista[0].Nome;
+                _txtCampos[alvo].Focus();
+            }
+        }
 
-            _btnImprimir.Enabled = _txtCampos.Count > 0;
-            AtualizarStatus("Pronto. Escaneie ou digite os campos.");
+        private void MoverCampo(string nome, int direcao)
+        {
+            var lista = _camposAtuais.OrderBy(c => c.Ordem).ToList();
+            int i = lista.FindIndex(c => c.Nome == nome);
+            int j = i + direcao;
+            if (i < 0 || j < 0 || j >= lista.Count) return;
+
+            var tmp = lista[i]; lista[i] = lista[j]; lista[j] = tmp;
+            for (int k = 0; k < lista.Count; k++) lista[k].Ordem = k + 1;
+            _camposAtuais = lista;
+
+            // guarda a ordem no template, para continuar assim na próxima vez
+            if (_templateAtual != null)
+            {
+                try
+                {
+                    _templateAtual.OrdemCampos = lista.Select(c => c.Nome).ToList();
+                    TemplateRepository.Salvar(_templateAtual);
+                }
+                catch (Exception ex) { LogService.Erro("Erro salvando a ordem dos campos", ex); }
+            }
+
+            // refaz a lista mantendo o que já foi digitado
+            var valores = _txtCampos.ToDictionary(p => p.Key, p => p.Value.Text);
+            MontarCampos(valores, nome);
+        }
+
+        /// <summary>Aplica a ordem salva; campos novos (que não estavam salvos) vão para o fim.</summary>
+        private static void AplicarOrdemSalva(List<CampoPlaceholder> campos, List<string> salva)
+        {
+            if (salva == null || salva.Count == 0) return;
+            var usados = new HashSet<string>();
+            int pos = 1;
+            foreach (string nome in salva)
+            {
+                var c = campos.FirstOrDefault(x => x.Nome == nome);
+                if (c != null && usados.Add(nome)) c.Ordem = pos++;
+            }
+            foreach (var c in campos.Where(x => !usados.Contains(x.Nome)).OrderBy(x => x.Ordem).ToList())
+                c.Ordem = pos++;
         }
 
         private void CarregarImagem(string base64)
@@ -260,6 +336,7 @@ namespace ZplLabelPrinter.Forms
             })
             {
                 var pic = new PictureBox { Image = imagem, Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom };
+                pic.Click += (s, e) => janela.Close(); // clicar na imagem também fecha
                 var btnFechar = new Button { Text = "Fechar", Dock = DockStyle.Bottom, Height = 40 };
                 btnFechar.Click += (s, e) => janela.Close();
 
@@ -267,6 +344,7 @@ namespace ZplLabelPrinter.Forms
                 janela.Controls.Add(btnFechar);
                 janela.CancelButton = btnFechar; // Esc também fecha
                 Theme.Aplicar(janela);
+                Theme.Primario(btnFechar); // depois do tema, senão volta a ficar cinza
 
                 janela.ShowDialog(this);
             }
@@ -313,7 +391,11 @@ namespace ZplLabelPrinter.Forms
             }
 
             string zplFinal;
-            try { zplFinal = ZplParserService.Substituir(_templateAtual.CodigoZpl, valores); }
+            try
+            {
+                zplFinal = ZplParserService.Substituir(_templateAtual.CodigoZpl, valores);
+                zplFinal = ZplParserService.AplicarAjuste(zplFinal, _state.Impressora); // margens da impressora
+            }
             catch (Exception ex)
             {
                 LogService.Erro("Erro gerando ZPL", ex);
