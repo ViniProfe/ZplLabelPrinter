@@ -211,7 +211,16 @@ namespace ZplLabelPrinter.Forms
             if (MessageBox.Show(this, $"Excluir '{t.Nome}'?", "Confirmar",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             TemplateRepository.Excluir(t.Id);
+            LimparEdicao(); // senão "Salvar" recriaria o template excluído
             RecarregarLista();
+        }
+
+        private void LimparEdicao()
+        {
+            _templateAtual = null;
+            _txtNome.Clear();
+            _txtZpl.Clear();
+            ExibirImagem(null);
         }
 
         private void ImportarArquivo()
