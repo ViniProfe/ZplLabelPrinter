@@ -65,33 +65,29 @@ namespace ZplLabelPrinter.Services
             public uint AveragePPM;
         }
 
-        public enum PrinterStatus
+        private const uint PRINTER_ATTRIBUTE_WORK_OFFLINE = 0x00000400;
+
+        /// <summary>Valores PRINTER_STATUS_* do winspool. São bits: o Windows pode informar vários ao mesmo tempo.</summary>
+        [Flags]
+        public enum PrinterStatus : uint
         {
-            Other = 1,
-            Unknown = 2,
-            Idle = 3,
-            Printing = 4,
-            Warmup = 5,
-            StoppedPrinting = 6,
-            Offline = 7,
-            Paused = 8,
-            Error = 9,
-            Busy = 10,
-            NotAvailable = 11,
-            Waiting = 12,
-            Processing = 13,
-            Initializing = 14,
-            PowerSave = 15,
-            PendingDeletion = 16,
-            IOActive = 17,
-            ManualFeed = 18,
-            PaperProblem = 19,
-            CannotAccessPrinter = 20,
-            UserIntervention = 21,
-            OutOfMemory = 22,
-            DoorOpen = 23,
-            ServerUnknown = 24,
-            PowerOff = 25
+            Error = 0x00000002,
+            PaperJam = 0x00000008,
+            PaperOut = 0x00000010,
+            PaperProblem = 0x00000040,
+            Offline = 0x00000080,
+            DoorOpen = 0x00400000
+        }
+
+        private const PrinterStatus StatusQueImpedem =
+            PrinterStatus.Error | PrinterStatus.PaperJam | PrinterStatus.PaperOut |
+            PrinterStatus.PaperProblem | PrinterStatus.Offline | PrinterStatus.DoorOpen;
+
+        /// <summary>Indica se a impressora está offline ou com algum erro que impede a impressão.</summary>
+        public static bool ImpedeImpressao(uint atributos, uint status)
+        {
+            return (atributos & PRINTER_ATTRIBUTE_WORK_OFFLINE) != 0
+                || ((PrinterStatus)status & StatusQueImpedem) != 0;
         }
 
         public static void EnviarString(string nomeImpressora, string dados, int timeoutMs)
@@ -125,12 +121,9 @@ namespace ZplLabelPrinter.Services
                             PRINTER_INFO_2 info = (PRINTER_INFO_2)Marshal.PtrToStructure(pPrinter, typeof(PRINTER_INFO_2));
 
                             // Verifica se a impressora está offline ou com erro
-                            bool isOffline = (info.Attributes & 0x00000400) != 0; // PRINTER_ATTRIBUTE_WORK_OFFLINE
-                            bool isError = info.Status == (uint)PrinterStatus.Error || info.Status == (uint)PrinterStatus.Offline || info.Status == (uint)PrinterStatus.PaperProblem;
-
-                            if (isOffline || isError)
+                            if (ImpedeImpressao(info.Attributes, info.Status))
                             {
-                                throw new Exception("A impressora está offline ou com erro. Verifique o cabo/rede e tente novamente.");
+                                throw new Exception("A impressora está offline ou com erro. Verifique o cabo/rede, o papel e a tampa e tente novamente.");
                             }
                         }
                     }
