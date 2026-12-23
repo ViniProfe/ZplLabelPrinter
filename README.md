@@ -33,27 +33,27 @@ Aplicativo desktop universal para Windows, focado na operação e impressão de 
 ## 💻 Como Usar
 
 ### 1. Configurando a Impressora
-1. Abra o aplicativo e clique em **⚙ Config.**.
+1. Abra o aplicativo e clique em **Configurar**.
 2. Escolha a forma de conexão:
    - **Rede (TCP/IP):** Insira o IP da impressora e a porta (padrão `9100`).
    - **Spooler do Windows:** Selecione a impressora na lista (recomendado usar o driver `"Generic / Text Only"` ou `"ZDesigner"`).
 3. Clique em **Salvar**.
 
 ### 2. Criando um Template
-1. Na tela principal, clique em **🔒 Editor**.
+1. Na tela principal, clique em **Editor**.
 2. Digite a senha de acesso: `4080`.
 3. Clique em **Novo**, defina um nome e cole o código ZPL.
    - Use chaves duplas para definir os campos variáveis. Exemplo:
    ```zpl
    ^XA^CI28^FO40,50^A0N,30,30^FDMAC: {{MAC}}^FS^XZ
    ```
-4. Clique em **💾 Salvar** e feche o editor.
+4. Clique em **Salvar** e feche o editor.
 
 ### 3. Operando (Imprimindo)
 1. Na tela principal, selecione o template desejado no topo.
 2. Os campos (MAC, Serial, etc.) aparecerão na tela.
 3. Utilize a pistola de código de barras ou digite os valores.
-4. Pressione `Enter` no último campo ou clique em **🖨 Imprimir (F5)**.
+4. Pressione `Enter` no último campo ou clique em **Imprimir (F5)**.
 
 ## 📁 Estrutura do Projeto
 
