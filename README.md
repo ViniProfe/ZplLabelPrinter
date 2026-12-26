@@ -1,4 +1,4 @@
-# 🖨️ ZPL Label Printer - Universal
+# 🖨️ ZPL Label Printer - Universal 
 
 Aplicativo desktop universal para Windows, focado na operação e impressão de etiquetas térmicas utilizando a linguagem **ZPL (Zebra Programming Language)**. Ideal para logística, provedores de internet e assistência técnica que precisam imprimir etiquetas de identificação (MAC Address, Serial, SSID, etc.) de forma rápida e padronizada.
 
